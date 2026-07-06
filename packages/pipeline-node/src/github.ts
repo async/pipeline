@@ -33,9 +33,9 @@ function defineActionRef(id: string, uses: string, sha: string, label: string): 
   };
 }
 
-const ASYNC_ACTIONS_SHA = "ae78d0fe7cc4bb00907c275bc7bab4317a02fe17";
-const ASYNC_ACTIONS_LABEL = "v0.1.23";
-const ASYNC_RELEASE_PACKAGE = "github:async/release#v0.1.5";
+const ASYNC_ACTIONS_SHA = "ff415041176eaffaa2ba19363fe371188f52ee1f";
+const ASYNC_ACTIONS_LABEL = "v0.1.24";
+const ASYNC_RELEASE_PACKAGE = "github:async/release#v0.1.6";
 const ASYNC_RELEASE_COMMAND = `pnpm dlx ${ASYNC_RELEASE_PACKAGE}`;
 
 const GENERATED_ACTIONS = [

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.35 - 2026-07-06
+
+### Fixes
+
+- Pin generated workflows to `async/actions@v0.1.24` and
+  `@async/release@v0.1.6` so preview dist-tag verification uses package-spec
+  reads against GitHub Packages.
+
 ## 0.9.34 - 2026-07-06
 
 ### Fixes
