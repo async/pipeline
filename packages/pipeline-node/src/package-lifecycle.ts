@@ -362,7 +362,7 @@ export async function ensureGitHubRelease(options: PackageLifecycleOptions): Pro
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: targetSha,
-        name: `${manifest.name} ${tagName}`,
+        name: tagName,
         body: currentReleaseNotes.releaseBody,
         draft: false,
         prerelease: manifest.version.includes("-")

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.34 - 2026-07-06
+
+### Fixes
+
+- Create GitHub Releases with version-only titles from `release ensure`.
+- Pin generated workflows to `async/actions@v0.1.23`, whose publish action
+  defaults GitHub Release titles to the semver tag.
+
 ## 0.9.33 - 2026-07-02
 
 ### Fixes

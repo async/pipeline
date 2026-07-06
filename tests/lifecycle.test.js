@@ -45,7 +45,7 @@ function releaseFixture(version = manifest.version, { id = 1, body = expectedRel
   return {
     id,
     tag_name: tagName,
-    name: `@async/pipeline ${tagName}`,
+    name: tagName,
     body,
     draft: false,
     prerelease: version.includes("-")
@@ -323,6 +323,7 @@ test("lifecycle CLI release ensure creates a missing tag and GitHub Release", as
   assert.ok(createRelease, "expected release ensure to create a GitHub Release");
   const createPayload = JSON.parse(createRelease.body);
   assert.equal(createPayload.tag_name, `v${manifest.version}`);
+  assert.equal(createPayload.name, `v${manifest.version}`);
   assert.equal(createPayload.body, expectedReleaseBody(manifest.version));
   assert.match(run.stdout, /Created Git tag/);
   assert.match(run.stdout, /Created GitHub Release/);
