@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.9.36 - 2026-07-06
+
+### Changes
+
+- Memoize input hashing for the life of one run: unchanged input files are
+  hashed once and reused across tasks and the candidate context, every reuse
+  is revalidated against the file's current size and modification time, and
+  directory scans reset whenever a completed task or source prepare may have
+  written new files. Job planning and cache manifests share the same memo, so
+  plans over many tasks with overlapping inputs stop re-walking and
+  re-hashing the same tree per task.
+- Task cache keys now fold each input file's own content digest into the
+  rolling key hash instead of re-streaming raw file bytes per task. Keys stay
+  content-addressed and deterministic, but their values change once:
+  existing cache entries re-run on first use of this version.
+- Add `async-pipeline cache manifest` to `--help` and document the previously
+  missing CLI surface (`mcp`, `publish`, `release`, `sync cloudflare`,
+  `cloudflare plan|run`, `explain --run`, `--execution`/`--sandbox`/
+  `--provider`, signoff `--context`) in the README command list.
+- Document the default scheduler cap: when `--concurrency` is not set, runs
+  execute at most four tasks in parallel, bounded by host parallelism.
+
+### Fixes
+
+- Add `async/cli` to the release update train so `@async/cli` receives
+  `async-dep-bump` dispatches on pipeline releases instead of drifting behind
+  pinned generator releases.
+- Remove the phantom `workspace` primitive from the 1.0 freeze list in
+  `docs/path-to-1.0.md`; the frozen surface names the real exports.
+- List the `generated-update-train` and `agent-claims-repair` examples in the
+  README examples index; both existed on disk but were missing from the list.
+
 ## 0.9.35 - 2026-07-06
 
 ### Fixes
