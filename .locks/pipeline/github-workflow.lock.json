@@ -3,8 +3,8 @@
   "generator": "@async/pipeline",
   "config": "pipeline.ts",
   "workflow": ".github/workflows/async-pipeline.yml",
-  "hash": "sha256:e904f98d9514081e24e0f220003b8e75151dcfc9c0d878cb29ce36472f76e3b7",
-  "generatedAt": "2026-07-06T08:33:06.156Z",
+  "hash": "sha256:a625af4c2f36bdd87fa1aa852bd0d73d4338cbc606e0e0638d9dd8de18a78d8f",
+  "generatedAt": "2026-07-06T19:15:56.263Z",
   "actions": [
     {
       "id": "actions.checkout",
@@ -387,6 +387,7 @@
     "job": "update-train",
     "packagePath": "packages/pipeline",
     "repositories": [
+      "async/cli",
       "async/flow",
       "async/framework"
     ],

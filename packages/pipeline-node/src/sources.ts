@@ -20,7 +20,7 @@ import {
   type TaskSourceContext
 } from "@async/pipeline-core";
 import { loadPipeline } from "./loader.js";
-import { computeCandidateContext, type PipelineStore } from "./store.js";
+import { computeCandidateContext, type FileHashCache, type PipelineStore } from "./store.js";
 
 export interface ResolvedSource {
   id: SourceId;
@@ -85,8 +85,8 @@ export interface SourceImpactPlan {
   };
 }
 
-export async function createRunPlan(rootPipeline: NormalizedPipeline, cwd: string, store: PipelineStore): Promise<PipelineRunPlan> {
-  const candidate = await computeCandidateContext(rootPipeline, cwd);
+export async function createRunPlan(rootPipeline: NormalizedPipeline, cwd: string, store: PipelineStore, fileHashCache?: FileHashCache): Promise<PipelineRunPlan> {
+  const candidate = await computeCandidateContext(rootPipeline, cwd, fileHashCache);
   const sources = await resolveSources(rootPipeline, cwd, store, {
     ensure: true,
     loadPipelines: true,

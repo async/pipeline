@@ -1130,6 +1130,7 @@ jobs:
         with:
           package-path: ${{ github.event.inputs.package || 'packages/pipeline' }}
           repositories: |
+            async/cli
             async/flow
             async/framework
           event-type: "async-dep-bump"

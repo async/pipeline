@@ -9,7 +9,7 @@ import { isAgentStep, isResolvedAgentStep, pipelineError, sh } from "@async/pipe
 import type { DefinitionGraphNode, ExecutionGraph } from "@async/pipeline-core/graph";
 import { selectJobExecutionGraph, snapshotExecutionGraph } from "@async/pipeline-core/graph";
 import { createRedisCacheStoreAdapter } from "./redis-cache.js";
-import { acquireRunLock, computeTaskCacheKey, computeTaskCacheKeyDetailed, createFileCacheStoreAdapter, createMemoryCacheStoreAdapter, createStore, diffInputManifests, readCacheEntryWithStore, readCacheInputManifest, readTaskBaseline, restoreCacheOutputs, writeAgentPrompt, writeAgentTranscript, writeCacheEntry, writeCacheInputManifest, writeContextPack, writeExecution, writeGraphSnapshot, writeTaskBaseline, writeTaskCacheReceipt, writeTaskLog, type CacheStoreAccess, type PipelineStore, type TaskCacheReceipt, type TaskContextPack, type TaskInputManifest } from "./store.js";
+import { acquireRunLock, computeTaskCacheKey, computeTaskCacheKeyDetailed, createFileCacheStoreAdapter, createFileHashCache, createMemoryCacheStoreAdapter, createStore, diffInputManifests, readCacheEntryWithStore, readCacheInputManifest, readTaskBaseline, restoreCacheOutputs, writeAgentPrompt, writeAgentTranscript, writeCacheEntry, writeCacheInputManifest, writeContextPack, writeExecution, writeGraphSnapshot, writeTaskBaseline, writeTaskCacheReceipt, writeTaskLog, type CacheStoreAccess, type FileHashCache, type PipelineStore, type TaskCacheReceipt, type TaskContextPack, type TaskInputManifest } from "./store.js";
 import { createRunPlan, sourceContext, type ResolvedSource } from "./sources.js";
 
 export interface CommandResult {
@@ -391,7 +391,11 @@ async function runJobLocked(
   context: ExecutionContext,
   store: PipelineStore
 ): Promise<ExecutionRecord> {
-  const plan = await createRunPlan(pipeline, context.cwd, store);
+  // One memo per run: overlapping task inputs hash once, digests revalidate
+  // by stat identity, and walks reset whenever completed work may have
+  // written new files.
+  const fileHashCache = createFileHashCache();
+  const plan = await createRunPlan(pipeline, context.cwd, store, fileHashCache);
   const schedule = executionScheduleForJob(plan.pipeline, options.id);
   const git = await readGitRecord(context.cwd);
   const record: ExecutionRecord = {
@@ -463,7 +467,12 @@ async function runJobLocked(
     }
     const result = await promise;
     const recordResult = Boolean(result && !recordedPrepareSources.has(source.id));
-    if (recordResult) recordedPrepareSources.add(source.id);
+    if (recordResult) {
+      recordedPrepareSources.add(source.id);
+      // Prepare commands may have written files into the source checkout;
+      // memoized walks of it are no longer trustworthy.
+      fileHashCache.invalidateWalks();
+    }
     return { result, recordResult };
   };
 
@@ -506,6 +515,7 @@ async function runJobLocked(
       graphNodeFingerprint: graphNode?.fingerprint,
       force: options.force,
       echo: options.echo,
+      fileHashCache,
       store
     });
     results.push({ order: graphIndex.get(taskId) ?? results.length, result });
@@ -546,6 +556,9 @@ async function runJobLocked(
 
       const completed = await Promise.race(running.values());
       running.delete(completed.taskId);
+      // The completed task may have written outputs that other tasks declare
+      // as inputs; walks re-scan, digests revalidate by stat identity.
+      fileHashCache.invalidateWalks();
 
       for (const entry of completed.results) {
         recordedResults.set(entry.result.id, entry);
@@ -664,7 +677,10 @@ export interface GitHubTaskCacheManifest {
 export async function planJob(pipeline: NormalizedPipeline, options: { id: string } & RunTarget): Promise<JobPlan> {
   const context = resolveExecutionContext(pipeline, options);
   const store = await createStore(context.cwd);
-  const plan = await createRunPlan(pipeline, context.cwd, store);
+  // Planning never executes tasks, so one memo covers the whole pass: every
+  // task's key computation reuses the same walks and file digests.
+  const fileHashCache = createFileHashCache();
+  const plan = await createRunPlan(pipeline, context.cwd, store, fileHashCache);
   const schedule = executionScheduleForJob(plan.pipeline, options.id);
   const jobDefinition = plan.pipeline.jobs[options.id];
   const envDefinitions = {
@@ -711,7 +727,8 @@ export async function planJob(pipeline: NormalizedPipeline, options: { id: strin
         dependencyFingerprints: dependencyFingerprintsForTask(schedule.graphNodes, taskId, taskDefinition.dependsOn, fingerprints),
         prepareCommands,
         source: taskDefinition.source,
-        steps
+        steps,
+        fileHashCache
       });
       fingerprints.set(taskId, cacheKey);
       if (!taskDefinition.cache.enabled) {
@@ -857,6 +874,7 @@ async function runTask(
     force?: boolean;
     echo?: boolean;
     contextEnv: NodeJS.ProcessEnv;
+    fileHashCache?: FileHashCache;
     store: PipelineStore;
   }
 ): Promise<TaskResult> {
@@ -941,7 +959,8 @@ async function runTask(
       dependencyFingerprints: options.dependencyFingerprints,
       prepareCommands: (options.sourcePrepareCommands ?? []).map((command) => command.command),
       source: options.source,
-      steps: resolvedSteps
+      steps: resolvedSteps,
+      fileHashCache: options.fileHashCache
     });
     cacheKey = detailedCacheKey.cacheKey;
     inputManifest = detailedCacheKey.inputs;

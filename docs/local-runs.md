@@ -26,7 +26,9 @@ pnpm async-pipeline run-task test
 pnpm async-pipeline run-task test --concurrency 1
 ```
 
-The scheduler starts ready tasks in deterministic graph order and runs independent tasks in parallel up to the configured concurrency. Use `--concurrency 1` to force a sequential run when debugging task interactions.
+The scheduler starts ready tasks in deterministic graph order and runs independent tasks in parallel up to the configured concurrency. When `--concurrency` is not set, runs execute at most four tasks in parallel, bounded by host parallelism. Use `--concurrency 1` to force a sequential run when debugging task interactions.
+
+Input hashing is memoized for the life of one run: unchanged input files are hashed once and reused across tasks, every reuse is revalidated against the file's current size and modification time, and directory scans reset whenever a completed task may have written new files. Nothing about this memo persists across runs. One boundary to know about: revalidation trusts stat identity, so a tool that rewrites an input mid-run while preserving its size and timestamp (`cp -p`, `rsync -a`, some archive extractors) is treated as unchanged for the remainder of that run.
 
 Explain a task:
 

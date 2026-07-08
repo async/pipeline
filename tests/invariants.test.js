@@ -369,7 +369,7 @@ test("PROMISE: the release chain publishes GitHub Packages before npm, and packa
     enabled: true,
     job: "update-train",
     packagePath: "packages/pipeline",
-    repositories: ["async/flow", "async/framework"],
+    repositories: ["async/cli", "async/flow", "async/framework"],
     event: "async-dep-bump",
     tokenEnv: "ASYNC_RELEASE_TRAIN_TOKEN",
     after: "publish"
@@ -477,4 +477,87 @@ test("PROMISE: generated sync checks wait for the built CLI before release packi
     "sync-check executes packages/pipeline-node/dist/cli.js and must not race the build output"
   );
   assert.ok(pipeline.tasks.pack.dependsOn.includes("sync-check"), "release pack gate must include generated sync drift checks");
+});
+
+test("PROMISE: run-scoped input digests revalidate by stat identity before reuse", async () => {
+  // README: within a single run, unchanged input files are hashed once and
+  // reused across tasks, revalidated against size and modification time.
+  // A file rewritten mid-run must never reuse its stale digest, and the memo
+  // must never change what a cache key would be without it.
+  const { computeTaskCacheKeyDetailed, createFileHashCache } = await import("../packages/pipeline-node/dist/store.js");
+  const dir = await mkdtemp(join(tmpdir(), "async-pipeline-invariant-digest-memo-"));
+  try {
+    await mkdir(join(dir, "src"), { recursive: true });
+    await writeFile(join(dir, "src", "shared.txt"), "one\n", "utf8");
+    const pipeline = definePipeline({
+      name: "digest-memo",
+      tasks: {
+        a: task({ inputs: ["src/**"], cache: true, run: sh`node -e "process.exit(0)"` }),
+        b: task({ inputs: ["src/**"], cache: true, run: sh`node -e "process.exit(0)"` })
+      },
+      jobs: { all: job({ target: ["a", "b"] }) }
+    });
+
+    const memo = createFileHashCache();
+    const coldA = await computeTaskCacheKeyDetailed(pipeline, pipeline.tasks.a, dir, { fileHashCache: memo });
+    const coldB = await computeTaskCacheKeyDetailed(pipeline, pipeline.tasks.b, dir, { fileHashCache: memo });
+    assert.ok(memo.stats.digestHits > 0, "task b must reuse task a's file digest within one run");
+
+    const bare = await computeTaskCacheKeyDetailed(pipeline, pipeline.tasks.a, dir, {});
+    assert.equal(coldA.cacheKey, bare.cacheKey, "the memo must not change the computed cache key");
+    assert.equal(
+      coldA.inputs.files["src/shared.txt"],
+      coldB.inputs.files["src/shared.txt"],
+      "both tasks must see the same digest for the shared input"
+    );
+
+    // Rewrite with different content and size: the same memo must observe the
+    // change through stat identity instead of reusing the stale digest.
+    await writeFile(join(dir, "src", "shared.txt"), "two, longer than before\n", "utf8");
+    const warmA = await computeTaskCacheKeyDetailed(pipeline, pipeline.tasks.a, dir, { fileHashCache: memo });
+    assert.notEqual(warmA.cacheKey, coldA.cacheKey, "a rewritten input must change the cache key even with a warm memo");
+    assert.notEqual(
+      warmA.inputs.files["src/shared.txt"],
+      coldA.inputs.files["src/shared.txt"],
+      "a rewritten input must re-hash instead of reusing the stale digest"
+    );
+
+    await rm(join(dir, "src", "shared.txt"), { force: true });
+    const missing = await computeTaskCacheKeyDetailed(pipeline, pipeline.tasks.a, dir, { fileHashCache: memo });
+    assert.equal(missing.inputs.files["src/shared.txt"], "[missing]", "a deleted input must digest as [missing], not reuse the memo");
+  } finally {
+    await rm(dir, { force: true, recursive: true });
+  }
+});
+
+test("PROMISE: unconfigured runs schedule at most four tasks in parallel", async () => {
+  // README: when --concurrency is not set, runs execute at most four tasks in
+  // parallel (bounded by host parallelism). Six always-ready tasks must never
+  // observe more than four of themselves in flight at once.
+  const dir = await mkdtemp(join(tmpdir(), "async-pipeline-invariant-default-concurrency-"));
+  try {
+    let active = 0;
+    let maxActive = 0;
+    const work = async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      active -= 1;
+    };
+    const tasks = Object.fromEntries(
+      ["t1", "t2", "t3", "t4", "t5", "t6"].map((id) => [id, task({ cache: false }, work)])
+    );
+    const pipeline = definePipeline({
+      name: "default-concurrency",
+      tasks,
+      jobs: { all: job({ target: ["t1", "t2", "t3", "t4", "t5", "t6"] }) }
+    });
+
+    const record = await runJob(pipeline, { id: "all", cwd: dir, env: { PATH: process.env.PATH } });
+    assert.equal(record.status, "passed");
+    assert.ok(maxActive >= 1, "tasks must actually run");
+    assert.ok(maxActive <= 4, `at most four tasks may run in parallel by default, saw ${maxActive}`);
+  } finally {
+    await rm(dir, { force: true, recursive: true });
+  }
 });

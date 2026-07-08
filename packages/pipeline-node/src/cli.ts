@@ -1141,7 +1141,7 @@ function printHelp(program: string): string {
   ${program} release ensure --package <path>
   ${program} release doctor --package <path>
   ${program} release sync-descriptions --package <path> [--check]
-  ${program} signoff create [context...] [--job <id>] [--run latest|<id>] [--sha <ref>] [--context <name>] [--force] [--no-run] [--dry-run] [--format text|json]
+  ${program} signoff create [context...] [--job <id>] [--run latest|<id>] [--sha <ref>] [--context <name>] [--remote <name>] [--force] [--no-run] [--dry-run] [--format text|json]
   ${program} signoff status [context...] [--job <id>] [--sha <ref>] [--context <name>] [--local-only|--remote-only] [--format text|json]
   ${program} signoff revoke [context...] [--job <id>] [--sha <ref>] [--context <name>] [--reason <text>] [--dry-run] [--format text|json]
   ${program} signoff check [context...] [--job <id>] [--sha <ref>] [--context <name>] [--local-only|--remote-only] [--format text|json]
@@ -1165,6 +1165,7 @@ function printHelp(program: string): string {
   ${program} cloudflare plan [--job <id>] [--source github|cloudflare] [--event push|pull_request|release|schedule|manual] [--repository <owner/repo>] [--head-repo <owner/repo>] [--same-repository true|false] [--format text|json]
   ${program} cloudflare run [--job <id>] [--source github|cloudflare] [--event push|pull_request|release|schedule|manual] [--repository <owner/repo>] [--head-repo <owner/repo>] [--same-repository true|false] [--mode mock] [--dry-run] [--format text|json]
   ${program} cache clear
+  ${program} cache manifest (--job <id> | --task <id>) --output <path> [--trust read-only|read-write]
   ${program} gc [--keep <n>] [--cache-days <n>]
   ${program} doctor\n`;
 }

@@ -1980,6 +1980,38 @@
       "tests": [
         "discovers omitted source pipeline in ts, js, mjs, mts order"
       ]
+    },
+    {
+      "id": "readme.default-concurrency-cap",
+      "source": "README.md",
+      "anchor": "When `--concurrency` is not set, runs execute at most four tasks in parallel, bounded by host parallelism.",
+      "tests": [
+        "PROMISE: unconfigured runs schedule at most four tasks in parallel"
+      ]
+    },
+    {
+      "id": "local-runs.default-concurrency-cap",
+      "source": "docs/local-runs.md",
+      "anchor": "When `--concurrency` is not set, runs execute at most four tasks in parallel, bounded by host parallelism.",
+      "tests": [
+        "PROMISE: unconfigured runs schedule at most four tasks in parallel"
+      ]
+    },
+    {
+      "id": "readme.run-scoped-input-hashing",
+      "source": "README.md",
+      "anchor": "Within a single run, unchanged input files are hashed once and reused across tasks; every reuse is revalidated against the file's current size and modification time, and directory scans reset whenever a completed task may have written new files.",
+      "tests": [
+        "PROMISE: run-scoped input digests revalidate by stat identity before reuse"
+      ]
+    },
+    {
+      "id": "local-runs.run-scoped-input-hashing",
+      "source": "docs/local-runs.md",
+      "anchor": "Input hashing is memoized for the life of one run: unchanged input files are hashed once and reused across tasks, every reuse is revalidated against the file's current size and modification time, and directory scans reset whenever a completed task may have written new files.",
+      "tests": [
+        "PROMISE: run-scoped input digests revalidate by stat identity before reuse"
+      ]
     }
   ]
 }

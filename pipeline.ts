@@ -33,7 +33,7 @@ export default definePipeline({
       sourceImpact: { jobs: ["verifyImpact"] },
       updateTrain: {
         package: "packages/pipeline",
-        repositories: ["async/flow", "async/framework"],
+        repositories: ["async/cli", "async/flow", "async/framework"],
         event: "async-dep-bump",
         tokenEnv: "ASYNC_RELEASE_TRAIN_TOKEN",
         after: "publish"

@@ -4,7 +4,7 @@
 
 ## What freezes at 1.0
 
-- The `pipeline.ts` config surface: `definePipeline`, `task`, `job`, `trigger`, `source`, `sh`, `env`, `command`, `workspace`, cache refs, and `sync` config.
+- The `pipeline.ts` config surface: `definePipeline`, `task`, `job`, `trigger`, `source`, `sh`, `env`, `command`, `agent`, `sandbox`, `execution`, cache refs, and `sync` config.
 - CLI command names, flags, and the [exit code contract](api.md#exit-codes).
 - The execution record shape at `schemaVersion: 1`; later additive fields stay non-breaking, and any breaking shape change increments `schemaVersion`.
 - `.async/` layout: `runs/`, `cache/tasks/`, `sources/`, `run.lock`.

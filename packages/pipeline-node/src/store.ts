@@ -1,4 +1,4 @@
-import { randomBytes, createHash, type Hash } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { copyFile, mkdir, open, readdir, readFile, rename, rm, rmdir, stat, utimes } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
@@ -20,12 +20,57 @@ export interface TaskCacheKeyOptions {
   source?: TaskSourceContext;
   prepareCommands?: string[];
   dependencyFingerprints?: Record<string, string | null | undefined>;
+  /** Run-scoped memo so overlapping inputs across tasks hash once per run. */
+  fileHashCache?: FileHashCache;
 }
 
 export interface ResolvedFileOptions {
   exclude?: readonly string[];
   includeMissing?: boolean;
   pruneDefaultDirs?: boolean;
+  /** When present, directory walks are memoized for the life of the cache. */
+  fileHashCache?: FileHashCache;
+}
+
+export interface FileHashCacheStats {
+  digestHits: number;
+  digestMisses: number;
+  walkHits: number;
+  walkMisses: number;
+}
+
+interface FileDigestEntry {
+  size: bigint;
+  mtimeNs: bigint;
+  digest: string;
+}
+
+/**
+ * Run-scoped memo for input hashing. Digest reuse is revalidated against a
+ * fresh `stat` (size plus nanosecond mtime) on every lookup, so a file
+ * rewritten by an earlier task in the same run re-hashes instead of reusing a
+ * stale digest. Directory walks cannot be revalidated that cheaply, so the
+ * runner calls `invalidateWalks()` whenever a task or source prepare
+ * completes and may have written new files. The cache never outlives one
+ * process run; nothing here is persisted.
+ */
+export interface FileHashCache {
+  digests: Map<string, Promise<FileDigestEntry | null>>;
+  walks: Map<string, Promise<string[]>>;
+  stats: FileHashCacheStats;
+  invalidateWalks(): void;
+}
+
+export function createFileHashCache(): FileHashCache {
+  const walks = new Map<string, Promise<string[]>>();
+  return {
+    digests: new Map(),
+    walks,
+    stats: { digestHits: 0, digestMisses: 0, walkHits: 0, walkMisses: 0 },
+    invalidateWalks() {
+      walks.clear();
+    }
+  };
 }
 
 export interface CacheOutputManifest {
@@ -720,10 +765,12 @@ export interface TaskCacheKeyDetails {
 
 /**
  * The cache key plus the per-file digest manifest computed in the same input
- * walk. The walk already streams every input file; capturing per-file digests
- * here is what makes "which inputs changed since this task last passed"
- * answerable later without re-hashing against a baseline that no longer
- * exists (ADR-0003).
+ * walk. The key folds each input's own content digest into the rolling hash
+ * (Merkle-style), so the key stays content-addressed while a run-scoped
+ * `FileHashCache` lets overlapping inputs across tasks hash once per run.
+ * Capturing per-file digests here is what makes "which inputs changed since
+ * this task last passed" answerable later without re-hashing against a
+ * baseline that no longer exists (ADR-0003).
  */
 export async function computeTaskCacheKeyDetailed(
   pipeline: NormalizedPipeline,
@@ -751,7 +798,7 @@ export async function computeTaskCacheKeyDetailed(
   }));
 
   const expandedInputs = expandInputs(pipeline, taskDefinition.inputs);
-  const inputFiles = await resolveInputFiles(cwd, expandedInputs, { exclude: taskDefinition.outputs });
+  const inputFiles = await resolveInputFiles(cwd, expandedInputs, { exclude: taskDefinition.outputs, fileHashCache: options.fileHashCache });
 
   for (const input of expandedInputs) {
     hash.update(input);
@@ -759,8 +806,10 @@ export async function computeTaskCacheKeyDetailed(
 
   const files: Record<string, string> = {};
   for (const input of inputFiles) {
+    const digest = await digestInputFile(join(cwd, input), options.fileHashCache);
     hash.update(input);
-    files[input] = await hashFileInto(hash, join(cwd, input));
+    hash.update(digest);
+    files[input] = digest;
   }
 
   return { cacheKey: hash.digest("hex"), inputs: { schemaVersion: 1, files } };
@@ -771,36 +820,83 @@ export async function computeTaskCacheKeyDetailed(
  * cache key: no step resolution, no deferred callbacks — file reads only.
  * Powers `explain <task> --diff-inputs`.
  */
-export async function computeTaskInputManifest(pipeline: NormalizedPipeline, taskDefinition: NormalizedTask, cwd: string): Promise<TaskInputManifest> {
+export async function computeTaskInputManifest(
+  pipeline: NormalizedPipeline,
+  taskDefinition: NormalizedTask,
+  cwd: string,
+  fileHashCache?: FileHashCache
+): Promise<TaskInputManifest> {
   const expandedInputs = expandInputs(pipeline, taskDefinition.inputs);
-  const inputFiles = await resolveInputFiles(cwd, expandedInputs, { exclude: taskDefinition.outputs });
+  const inputFiles = await resolveInputFiles(cwd, expandedInputs, { exclude: taskDefinition.outputs, fileHashCache });
   const files: Record<string, string> = {};
-  const discarded = createHash("sha256");
   for (const input of inputFiles) {
-    files[input] = await hashFileInto(discarded, join(cwd, input));
+    files[input] = await digestInputFile(join(cwd, input), fileHashCache);
   }
   return { schemaVersion: 1, files };
 }
 
 /**
- * Stream file contents into the rolling hash so huge inputs never load fully
- * into memory, and capture the file's own digest from the same pass.
+ * Digest one input file, streaming so huge inputs never load fully into
+ * memory. With a `FileHashCache`, a prior digest is reused only when a fresh
+ * stat matches the recorded size and nanosecond mtime exactly; anything else
+ * re-reads the file. Missing or unreadable paths digest as `[missing]` and
+ * are never cached, so the stat itself stays the revalidation.
  */
-async function hashFileInto(hash: Hash, path: string): Promise<string> {
+async function digestInputFile(path: string, cache?: FileHashCache): Promise<string> {
+  if (!cache) return await computeFileDigest(path) ?? "[missing]";
+
+  const identity = await statFileIdentity(path);
+  if (!identity) {
+    cache.digests.delete(path);
+    return "[missing]";
+  }
+
+  const cached = cache.digests.get(path);
+  if (cached) {
+    const entry = await cached;
+    if (entry && entry.size === identity.size && entry.mtimeNs === identity.mtimeNs) {
+      cache.stats.digestHits += 1;
+      return entry.digest;
+    }
+  }
+
+  cache.stats.digestMisses += 1;
+  const promise = (async (): Promise<FileDigestEntry | null> => {
+    const digest = await computeFileDigest(path);
+    return digest === null ? null : { size: identity.size, mtimeNs: identity.mtimeNs, digest };
+  })();
+  cache.digests.set(path, promise);
+  const entry = await promise;
+  if (entry === null) {
+    cache.digests.delete(path);
+    return "[missing]";
+  }
+  return entry.digest;
+}
+
+async function statFileIdentity(path: string): Promise<{ size: bigint; mtimeNs: bigint } | null> {
+  try {
+    const fileStat = await stat(path, { bigint: true });
+    if (!fileStat.isFile()) return null;
+    return { size: fileStat.size, mtimeNs: fileStat.mtimeNs };
+  } catch {
+    return null;
+  }
+}
+
+async function computeFileDigest(path: string): Promise<string | null> {
   const fileHash = createHash("sha256");
   try {
     for await (const chunk of createReadStream(path)) {
-      hash.update(chunk as Buffer);
       fileHash.update(chunk as Buffer);
     }
   } catch {
-    hash.update("[missing]");
-    return "[missing]";
+    return null;
   }
   return `sha256:${fileHash.digest("hex")}`;
 }
 
-export async function computeCandidateContext(pipeline: NormalizedPipeline, cwd: string): Promise<CandidateContext> {
+export async function computeCandidateContext(pipeline: NormalizedPipeline, cwd: string, fileHashCache?: FileHashCache): Promise<CandidateContext> {
   const hash = createHash("sha256");
   const inputs = new Set<string>(DEFAULT_PIPELINE_CONFIG_FILES);
   for (const taskDefinition of Object.values(pipeline.tasks)) {
@@ -809,13 +905,13 @@ export async function computeCandidateContext(pipeline: NormalizedPipeline, cwd:
     }
   }
 
-  const inputFiles = await resolveInputFiles(cwd, [...inputs]);
+  const inputFiles = await resolveInputFiles(cwd, [...inputs], { fileHashCache });
   for (const input of [...inputs].sort()) {
     hash.update(input);
   }
   for (const input of inputFiles) {
     hash.update(input);
-    await hashFileInto(hash, join(cwd, input));
+    hash.update(await digestInputFile(join(cwd, input), fileHashCache));
   }
 
   return {
@@ -830,7 +926,8 @@ export async function resolveInputFiles(cwd: string, inputs: readonly string[], 
   return resolveFiles(cwd, inputs, {
     includeMissing: options?.includeMissing ?? true,
     pruneDefaultDirs: options?.pruneDefaultDirs ?? true,
-    exclude: options?.exclude
+    exclude: options?.exclude,
+    fileHashCache: options?.fileHashCache
   });
 }
 
@@ -1034,6 +1131,25 @@ async function resolveFiles(cwd: string, inputs: readonly string[], options: Res
 }
 
 async function walkFiles(dir: string, cwd: string, options: ResolvedFileOptions): Promise<string[]> {
+  const cache = options.fileHashCache;
+  if (!cache) return walkFilesUncached(dir, cwd, options);
+
+  // Walk results depend only on the directory, the relative root, and the
+  // default-dir pruning flag — excludes and missing-path handling are applied
+  // by the caller after the walk — so that triple is the whole memo key.
+  const key = `${options.pruneDefaultDirs === false ? "all" : "pruned"}\u0000${cwd}\u0000${dir}`;
+  const existing = cache.walks.get(key);
+  if (existing) {
+    cache.stats.walkHits += 1;
+    return existing;
+  }
+  cache.stats.walkMisses += 1;
+  const promise = walkFilesUncached(dir, cwd, options);
+  cache.walks.set(key, promise);
+  return promise;
+}
+
+async function walkFilesUncached(dir: string, cwd: string, options: ResolvedFileOptions): Promise<string[]> {
   const relativeDir = normalizePath(relative(cwd, dir));
   if (relativeDir && relativeDir !== "." && isIgnoredPath(relativeDir, options)) return [];
 
