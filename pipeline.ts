@@ -92,7 +92,7 @@ export default definePipeline({
       ref: "refs/heads/main",
       prepare: [
         sh`pnpm install --frozen-lockfile`,
-        sh((ctx) => sh`pnpm --dir ${ctx.candidate.dir} run build`),
+        sh((ctx) => sh`cd ${ctx.candidate.dir} && pnpm run build`),
         sh((ctx) => sh`pnpm add -D @async/pipeline@file:${ctx.candidate.dir}/packages/pipeline`)
       ]
     }),
@@ -101,7 +101,7 @@ export default definePipeline({
       ref: "refs/heads/main",
       prepare: [
         sh`pnpm install --frozen-lockfile`,
-        sh((ctx) => sh`pnpm --dir ${ctx.candidate.dir} run build`),
+        sh((ctx) => sh`cd ${ctx.candidate.dir} && pnpm run build`),
         sh((ctx) => sh`pnpm add -D @async/pipeline@file:${ctx.candidate.dir}/packages/pipeline`)
       ]
     })
