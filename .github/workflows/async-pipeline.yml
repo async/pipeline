@@ -516,20 +516,20 @@ jobs:
               "flow": {
                 "id": "flow",
                 "type": "git",
-                "path": ".async/sources/flow/4ef22ad98f9caca5",
+                "path": ".async/sources/flow/33629ab16494ca7a",
                 "pipeline": "pipeline.ts",
                 "url": "https://github.com/async/flow.git",
-                "ref": "main",
+                "ref": "refs/heads/main",
                 "prepare": [],
                 "prepareSkippedReason": "prepare includes deferred or non-shell steps"
               },
               "framework": {
                 "id": "framework",
                 "type": "git",
-                "path": ".async/sources/framework/4494f9be64b9ecdd",
+                "path": ".async/sources/framework/91236d4f2aafcd8b",
                 "pipeline": "pipeline.ts",
                 "url": "https://github.com/async/framework.git",
-                "ref": "main",
+                "ref": "refs/heads/main",
                 "prepare": [],
                 "prepareSkippedReason": "prepare includes deferred or non-shell steps"
               }
@@ -542,8 +542,8 @@ jobs:
                   "taskId": "test",
                   "type": "git",
                   "url": "https://github.com/async/flow.git",
-                  "path": ".async/sources/flow/4ef22ad98f9caca5",
-                  "ref": "main"
+                  "path": ".async/sources/flow/33629ab16494ca7a",
+                  "ref": "refs/heads/main"
                 },
                 {
                   "task": "flow:typecheck",
@@ -551,8 +551,8 @@ jobs:
                   "taskId": "typecheck",
                   "type": "git",
                   "url": "https://github.com/async/flow.git",
-                  "path": ".async/sources/flow/4ef22ad98f9caca5",
-                  "ref": "main"
+                  "path": ".async/sources/flow/33629ab16494ca7a",
+                  "ref": "refs/heads/main"
                 },
                 {
                   "task": "framework:test",
@@ -560,8 +560,8 @@ jobs:
                   "taskId": "test",
                   "type": "git",
                   "url": "https://github.com/async/framework.git",
-                  "path": ".async/sources/framework/4494f9be64b9ecdd",
-                  "ref": "main"
+                  "path": ".async/sources/framework/91236d4f2aafcd8b",
+                  "ref": "refs/heads/main"
                 }
               ]
             }
@@ -638,20 +638,20 @@ jobs:
               "flow": {
                 "id": "flow",
                 "type": "git",
-                "path": ".async/sources/flow/4ef22ad98f9caca5",
+                "path": ".async/sources/flow/33629ab16494ca7a",
                 "pipeline": "pipeline.ts",
                 "url": "https://github.com/async/flow.git",
-                "ref": "main",
+                "ref": "refs/heads/main",
                 "prepare": [],
                 "prepareSkippedReason": "prepare includes deferred or non-shell steps"
               },
               "framework": {
                 "id": "framework",
                 "type": "git",
-                "path": ".async/sources/framework/4494f9be64b9ecdd",
+                "path": ".async/sources/framework/91236d4f2aafcd8b",
                 "pipeline": "pipeline.ts",
                 "url": "https://github.com/async/framework.git",
-                "ref": "main",
+                "ref": "refs/heads/main",
                 "prepare": [],
                 "prepareSkippedReason": "prepare includes deferred or non-shell steps"
               }
@@ -664,8 +664,8 @@ jobs:
                   "taskId": "test",
                   "type": "git",
                   "url": "https://github.com/async/flow.git",
-                  "path": ".async/sources/flow/4ef22ad98f9caca5",
-                  "ref": "main"
+                  "path": ".async/sources/flow/33629ab16494ca7a",
+                  "ref": "refs/heads/main"
                 },
                 {
                   "task": "flow:typecheck",
@@ -673,8 +673,8 @@ jobs:
                   "taskId": "typecheck",
                   "type": "git",
                   "url": "https://github.com/async/flow.git",
-                  "path": ".async/sources/flow/4ef22ad98f9caca5",
-                  "ref": "main"
+                  "path": ".async/sources/flow/33629ab16494ca7a",
+                  "ref": "refs/heads/main"
                 },
                 {
                   "task": "framework:test",
@@ -682,8 +682,8 @@ jobs:
                   "taskId": "test",
                   "type": "git",
                   "url": "https://github.com/async/framework.git",
-                  "path": ".async/sources/framework/4494f9be64b9ecdd",
-                  "ref": "main"
+                  "path": ".async/sources/framework/91236d4f2aafcd8b",
+                  "ref": "refs/heads/main"
                 }
               ]
             }
