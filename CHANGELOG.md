@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.37 - 2026-12-18
+
+### Fixes
+
+- Pin generated workflows to `async/actions@v0.1.25`, whose publish step waits
+  up to 20 minutes for npm to serve a new version (npm now processes an accepted
+  upload for minutes) and no longer fails a trusted (OIDC) publish when
+  `npm access set` cannot authenticate.
+
 ## 0.9.36 - 2026-07-06
 
 ### Changes

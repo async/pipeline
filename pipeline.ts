@@ -81,7 +81,7 @@ export default definePipeline({
   },
   // Declared dependents for many-repo impact runs (docs/many-repo-impact-runs.md).
   // Explicit by design: this list, not lockfile scanning, decides which repos a
-  // candidate change is checked against. `ref: "main"` intentionally tracks the
+  // candidate change is checked against. `ref: "refs/heads/main"` intentionally tracks the
   // dependents' latest committed state; pin a SHA when reproducing a past run.
   // Each prepare builds this checkout's CLI, then points the dependent's
   // @async/pipeline pin at it via file:, so dependent suites run against the
@@ -89,19 +89,19 @@ export default definePipeline({
   sources: {
     flow: source.git({
       url: "https://github.com/async/flow.git",
-      ref: "main",
+      ref: "refs/heads/main",
       prepare: [
         sh`pnpm install --frozen-lockfile`,
-        sh((ctx) => sh`pnpm --dir ${ctx.candidate.dir} run build`),
+        sh((ctx) => sh`cd ${ctx.candidate.dir} && pnpm run build`),
         sh((ctx) => sh`pnpm add -D @async/pipeline@file:${ctx.candidate.dir}/packages/pipeline`)
       ]
     }),
     framework: source.git({
       url: "https://github.com/async/framework.git",
-      ref: "main",
+      ref: "refs/heads/main",
       prepare: [
         sh`pnpm install --frozen-lockfile`,
-        sh((ctx) => sh`pnpm --dir ${ctx.candidate.dir} run build`),
+        sh((ctx) => sh`cd ${ctx.candidate.dir} && pnpm run build`),
         sh((ctx) => sh`pnpm add -D @async/pipeline@file:${ctx.candidate.dir}/packages/pipeline`)
       ]
     })
