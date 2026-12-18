@@ -33,8 +33,8 @@ function defineActionRef(id: string, uses: string, sha: string, label: string): 
   };
 }
 
-const ASYNC_ACTIONS_SHA = "ff415041176eaffaa2ba19363fe371188f52ee1f";
-const ASYNC_ACTIONS_LABEL = "v0.1.24";
+const ASYNC_ACTIONS_SHA = "4e00c5dea19031aaa438c5839b5be42c5420152f";
+const ASYNC_ACTIONS_LABEL = "v0.1.25";
 const ASYNC_RELEASE_PACKAGE = "github:async/release#v0.1.6";
 const ASYNC_RELEASE_COMMAND = `pnpm dlx ${ASYNC_RELEASE_PACKAGE}`;
 
